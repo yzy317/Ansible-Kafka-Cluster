@@ -1,0 +1,6 @@
+---
+- name: Deploy Kafka KRaft Cluster
+  hosts: kafka
+  become: yes
+  roles:
+    - kafka

@@ -1,0 +1,48 @@
+---
+# Kafka Version
+kafka_version: "3.7.0"
+kafka_scala_version: "2.13"
+kafka_tgz_url: "https://archive.apache.org/dist/kafka/{{ kafka_version }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}.tgz"
+
+# Java Version (RHEL 9)
+java_package: "java-17-openjdk-headless"
+
+# Paths
+kafka_install_dir: "/appool"
+kafka_home: "{{ kafka_install_dir }}/kafka_{{ kafka_scala_version }}-{{ kafka_version }}"
+kafka_symlink: "{{ kafka_install_dir }}/kafka"
+kafka_data_dir: "/appool/kafka-data"
+
+# User/Group
+kafka_user: "kafka"
+kafka_group: "kafka"
+
+# Cluster Settings
+# Note: You should generate a unique UUID for production use:
+# kafka-storage.sh random-uuid
+kafka_cluster_id: "MkU3OEVBNTcwNTJENDM2Qk"
+
+# Security - SSL
+kafka_ssl_enabled: true
+kafka_ssl_keystore_password: "changeit"
+kafka_ssl_key_password: "changeit"
+kafka_ssl_truststore_password: "changeit"
+kafka_ssl_dir: "{{ kafka_install_dir }}/ssl"
+# For CA generation
+kafka_ssl_ca_validity_days: 3650
+kafka_ssl_cert_validity_days: 3650
+kafka_ssl_dname_c: "TW"
+kafka_ssl_dname_st: "Taiwan"
+kafka_ssl_dname_l: "Taipei"
+kafka_ssl_dname_o: "MyCompany"
+kafka_ssl_dname_ou: "Kafka"
+
+# Security - SASL
+kafka_sasl_enabled: true
+kafka_sasl_mechanism: "SCRAM-SHA-256"
+# Admin user credentials
+kafka_sasl_admin_user: "admin"
+kafka_sasl_admin_password: "admin-secret-password"
+
+# System Tuning
+kafka_heap_size: "1G"
