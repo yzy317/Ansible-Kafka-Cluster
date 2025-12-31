@@ -1,0 +1,52 @@
+# Node ID
+node.id={{ kafka_node_id }}
+
+# KRaft Process Roles (All nodes are brokers and controllers in a small cluster)
+process.roles=broker,controller
+controller.quorum.voters={% for host in groups['kafka'] %}{{ hostvars[host]['kafka_node_id'] }}@{{ hostvars[host]['ansible_host'] }}:9093{% if not loop.last %},{% endif %}{% endfor %}
+
+# Listeners
+# EXTERNAL: Used for client traffic (SASL_SSL)
+# CONTROLLER: Used for KRaft controller communication (SSL)
+# INTERNAL: Used for Inter-Broker communication (SSL)
+listeners=EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,INTERNAL://0.0.0.0:9094
+inter.broker.listener.name=INTERNAL
+advertised.listeners=EXTERNAL://{{ ansible_host }}:9092,INTERNAL://{{ ansible_host }}:9094
+controller.listener.names=CONTROLLER
+
+# Security
+listener.security.protocol.map=EXTERNAL:SASL_SSL,CONTROLLER:SSL,INTERNAL:SSL
+
+# SSL Config
+ssl.keystore.location={{ kafka_ssl_dir }}/kafka.keystore.jks
+ssl.keystore.password={{ kafka_ssl_keystore_password }}
+ssl.key.password={{ kafka_ssl_key_password }}
+ssl.truststore.location={{ kafka_ssl_dir }}/kafka.truststore.jks
+ssl.truststore.password={{ kafka_ssl_truststore_password }}
+ssl.endpoint.identification.algorithm=
+# Enforce mTLS only for Internal and Controller communications
+listener.name.internal.ssl.client.auth=required
+listener.name.controller.ssl.client.auth=required
+listener.name.external.ssl.client.auth=none
+
+# SASL Config
+sasl.enabled.mechanisms=SCRAM-SHA-256
+sasl.mechanism.inter.broker.protocol=SCRAM-SHA-256
+
+# Directories
+log.dirs={{ kafka_data_dir }}
+
+# Tuning
+num.network.threads=3
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+num.partitions=1
+num.recovery.threads.per.data.dir=1
+offsets.topic.replication.factor=3
+transaction.state.log.replication.factor=3
+transaction.state.log.min.isr=2
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=300000

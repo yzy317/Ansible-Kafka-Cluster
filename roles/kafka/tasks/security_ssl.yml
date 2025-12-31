@@ -1,0 +1,89 @@
+---
+- name: Create SSL directory
+  file:
+    path: "{{ kafka_ssl_dir }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0700'
+
+- name: Create local SSL generation dir on CA Node
+  file:
+    path: "/tmp/kafka_ssl_work"
+    state: directory
+  delegate_to: "{{ groups['kafka'][0] }}"
+  run_once: true
+
+# 1. Generate CA on the first node
+- name: Generate CA on CA Node
+  shell: |
+    # Generate CA Key and Cert
+    openssl req -new -x509 -keyout ca-key -out ca-cert -days {{ kafka_ssl_ca_validity_days }} -subj "/C={{ kafka_ssl_dname_c }}/ST={{ kafka_ssl_dname_st }}/L={{ kafka_ssl_dname_l }}/O={{ kafka_ssl_dname_o }}/OU={{ kafka_ssl_dname_ou }}/CN=Kafka-Security-CA" -passout pass:{{ kafka_ssl_keystore_password }}
+
+    # Generate Truststore containing CA
+    keytool -keystore kafka.truststore.jks -alias CARoot -import -file ca-cert -storepass {{ kafka_ssl_truststore_password }} -noprompt
+  args:
+    chdir: "/tmp/kafka_ssl_work"
+    creates: "/tmp/kafka_ssl_work/ca-cert"
+  delegate_to: "{{ groups['kafka'][0] }}"
+  run_once: true
+
+# 2. Generate Keystores for ALL nodes ON the CA node
+- name: Generate Keystores for all nodes
+  shell: |
+    # Create directory for specific host
+    mkdir -p {{ item }}
+
+    # Generate Keystore
+    keytool -keystore {{ item }}/kafka.keystore.jks -alias localhost -validity {{ kafka_ssl_cert_validity_days }} -genkey -keyalg RSA -storepass {{ kafka_ssl_keystore_password }} -keypass {{ kafka_ssl_key_password }} -dname "CN={{ item }}, OU={{ kafka_ssl_dname_ou }}, O={{ kafka_ssl_dname_o }}, L={{ kafka_ssl_dname_l }}, ST={{ kafka_ssl_dname_st }}, C={{ kafka_ssl_dname_c }}" -ext SAN=DNS:{{ item }},IP:{{ hostvars[item]['ansible_host'] }}
+
+    # Create CSR
+    keytool -keystore {{ item }}/kafka.keystore.jks -alias localhost -certreq -file {{ item }}/cert-file -storepass {{ kafka_ssl_keystore_password }} -keypass {{ kafka_ssl_key_password }}
+
+    # Sign CSR with CA
+    openssl x509 -req -CA ca-cert -CAkey ca-key -in {{ item }}/cert-file -out {{ item }}/cert-signed -days {{ kafka_ssl_cert_validity_days }} -CAcreateserial -passin pass:{{ kafka_ssl_keystore_password }}
+
+    # Import CA to Keystore
+    keytool -keystore {{ item }}/kafka.keystore.jks -alias CARoot -import -file ca-cert -storepass {{ kafka_ssl_keystore_password }} -keypass {{ kafka_ssl_key_password }} -noprompt
+
+    # Import Signed Cert
+    keytool -keystore {{ item }}/kafka.keystore.jks -alias localhost -import -file {{ item }}/cert-signed -storepass {{ kafka_ssl_keystore_password }} -keypass {{ kafka_ssl_key_password }} -noprompt
+  args:
+    chdir: "/tmp/kafka_ssl_work"
+    creates: "/tmp/kafka_ssl_work/{{ item }}/kafka.keystore.jks"
+  delegate_to: "{{ groups['kafka'][0] }}"
+  run_once: true
+  loop: "{{ groups['kafka'] }}"
+
+# 3. Fetch artifacts to AAP Controller
+- name: Fetch Keystores to Controller
+  fetch:
+    src: "/tmp/kafka_ssl_work/{{ inventory_hostname }}/kafka.keystore.jks"
+    dest: "/tmp/kafka_ansible_fetched/{{ inventory_hostname }}_kafka.keystore.jks"
+    flat: yes
+  delegate_to: "{{ groups['kafka'][0] }}"
+
+- name: Fetch Truststore to Controller
+  fetch:
+    src: "/tmp/kafka_ssl_work/kafka.truststore.jks"
+    dest: "/tmp/kafka_ansible_fetched/kafka.truststore.jks"
+    flat: yes
+  delegate_to: "{{ groups['kafka'][0] }}"
+  run_once: true
+
+# 4. Distribute to target nodes
+- name: Copy Keystore to Target Node
+  copy:
+    src: "/tmp/kafka_ansible_fetched/{{ inventory_hostname }}_kafka.keystore.jks"
+    dest: "{{ kafka_ssl_dir }}/kafka.keystore.jks"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0600'
+
+- name: Copy Truststore to Target Node
+  copy:
+    src: "/tmp/kafka_ansible_fetched/kafka.truststore.jks"
+    dest: "{{ kafka_ssl_dir }}/kafka.truststore.jks"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0600'

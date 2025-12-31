@@ -1,0 +1,35 @@
+---
+- name: Install Java and OpenSSL
+  dnf:
+    name:
+      - "{{ java_package }}"
+      - openssl
+    state: present
+
+- name: Configure vm.max_map_count
+  sysctl:
+    name: vm.max_map_count
+    value: "262144"
+    state: present
+    reload: yes
+
+- name: Configure vm.swappiness
+  sysctl:
+    name: vm.swappiness
+    value: "1"
+    state: present
+    reload: yes
+
+- name: Increase open files limit (soft)
+  pam_limits:
+    domain: "*"
+    limit_type: soft
+    limit_item: nofile
+    value: "100000"
+
+- name: Increase open files limit (hard)
+  pam_limits:
+    domain: "*"
+    limit_type: hard
+    limit_item: nofile
+    value: "100000"

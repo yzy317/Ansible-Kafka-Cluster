@@ -1,0 +1,4 @@
+[kafka]
+kafka-1 ansible_host=192.168.1.101 kafka_node_id=1
+kafka-2 ansible_host=192.168.1.102 kafka_node_id=2
+kafka-3 ansible_host=192.168.1.103 kafka_node_id=3

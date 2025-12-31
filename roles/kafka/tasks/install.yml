@@ -1,0 +1,51 @@
+---
+- name: Create Kafka group
+  group:
+    name: "{{ kafka_group }}"
+    state: present
+
+- name: Create Kafka user
+  user:
+    name: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    shell: /sbin/nologin
+    state: present
+
+- name: Create install directory
+  file:
+    path: "{{ kafka_install_dir }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0755'
+
+- name: Create data directory
+  file:
+    path: "{{ kafka_data_dir }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0700'
+
+- name: Download Kafka
+  get_url:
+    url: "{{ kafka_tgz_url }}"
+    dest: "/tmp/kafka.tgz"
+    mode: '0644'
+
+- name: Extract Kafka
+  unarchive:
+    src: "/tmp/kafka.tgz"
+    dest: "{{ kafka_install_dir }}"
+    remote_src: yes
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    creates: "{{ kafka_home }}"
+
+- name: Create symbolic link
+  file:
+    src: "{{ kafka_home }}"
+    dest: "{{ kafka_symlink }}"
+    state: link
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"

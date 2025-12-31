@@ -1,0 +1,16 @@
+---
+- name: Check if storage is formatted
+  stat:
+    path: "{{ kafka_data_dir }}/meta.properties"
+  register: storage_format
+
+- name: Format Kafka Storage
+  shell: |
+    {{ kafka_symlink }}/bin/kafka-storage.sh format \
+    -t {{ kafka_cluster_id }} \
+    -c {{ kafka_install_dir }}/server.properties \
+    --add-scram '{{ kafka_sasl_mechanism }}=[name={{ kafka_sasl_admin_user }},password={{ kafka_sasl_admin_password | quote }}]'
+  when: not storage_format.stat.exists
+  become: yes
+  become_user: "{{ kafka_user }}"
+  notify: restart kafka

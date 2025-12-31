@@ -1,0 +1,18 @@
+---
+- name: Deploy JAAS configuration
+  template:
+    src: kafka_server_jaas.conf.j2
+    dest: "{{ kafka_install_dir }}/kafka_server_jaas.conf"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0600'
+  notify: restart kafka
+
+- name: Deploy server.properties
+  template:
+    src: server.properties.j2
+    dest: "{{ kafka_install_dir }}/server.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0600'
+  notify: restart kafka
